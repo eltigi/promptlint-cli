@@ -1,0 +1,15 @@
+[project]
+name = "promptlint-cli"
+version = "0.1.0"
+description = "Structural linter for markdown prompt files."
+readme = "README.md"
+requires-python = ">=3.10"
+authors = [{ name = "Sora Watanabe" }]
+license = { text = "MIT" }
+dependencies = []
+
+[project.scripts]
+promptlint = "promptlint.cli:main"
+
+[tool.setuptools]
+packages = ["promptlint"]
