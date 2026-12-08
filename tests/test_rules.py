@@ -1,7 +1,10 @@
+import io
 import tempfile
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
+from promptlint.cli import EXIT_FINDINGS, EXIT_OK, EXIT_USAGE, main
 from promptlint.rules import (
     Document,
     check_duplicate_headings,
@@ -94,6 +97,38 @@ class LintPathsTest(RuleTestCase):
             findings,
             sorted(findings, key=lambda item: (item.path, item.line, item.rule)),
         )
+
+
+class CommandLineTest(RuleTestCase):
+    def run_cli(self, argv: list[str]) -> tuple[int, str, str]:
+        out = io.StringIO()
+        err = io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            code = main(argv)
+        return code, out.getvalue(), err.getvalue()
+
+    def test_clean_file_exits_zero(self) -> None:
+        path = write_prompt(self.root, "clean.md", "# Role\nBe brief.\n")
+        code, out, _ = self.run_cli([str(path)])
+        self.assertEqual(code, EXIT_OK)
+        self.assertIn("1 file checked", out)
+
+    def test_empty_section_exits_one(self) -> None:
+        path = write_prompt(self.root, "empty.md", "# Role\n\n## Tone\n")
+        code, out, _ = self.run_cli([str(path)])
+        self.assertEqual(code, EXIT_FINDINGS)
+        self.assertIn("empty-section", out)
+
+    def test_json_output_reports_summary(self) -> None:
+        path = write_prompt(self.root, "empty.md", "# Role\n\n## Tone\n")
+        code, out, _ = self.run_cli([str(path), "--format", "json"])
+        self.assertEqual(code, EXIT_FINDINGS)
+        self.assertIn('"summary"', out)
+
+    def test_missing_file_exits_usage(self) -> None:
+        code, _, err = self.run_cli([str(self.root / "absent.md")])
+        self.assertEqual(code, EXIT_USAGE)
+        self.assertIn("no files matched", err)
 
 
 if __name__ == "__main__":
